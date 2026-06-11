@@ -323,9 +323,9 @@ describe('FinraGraph DOM helpers (unit)', () => {
 	});
 
 	it('getLargeGraphRenderBudget caps the render surface for very large graphs', () => {
-		expect(getLargeGraphRenderBudget(20_000, 1)).toBeLessThanOrEqual(1400);
-		expect(getLargeGraphRenderBudget(5_000, 1)).toBeLessThanOrEqual(1000);
-		expect(getLargeGraphRenderBudget(4_000, 1)).toBeLessThanOrEqual(900);
+		expect(getLargeGraphRenderBudget(20_000, 1)).toBeLessThanOrEqual(980);
+		expect(getLargeGraphRenderBudget(5_000, 1)).toBeLessThanOrEqual(650);
+		expect(getLargeGraphRenderBudget(4_000, 1)).toBeLessThanOrEqual(650);
 	});
 
 	it('buildLargeGraphRenderPlan preserves the selected node and trims off-screen work', () => {

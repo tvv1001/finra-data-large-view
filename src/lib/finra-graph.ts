@@ -6805,8 +6805,7 @@ function joinLayeredLinkGroup(groupSel, data, enterDuration = 0) {
 		.attr('class', 'fg-link')
 		.attr('stroke', (d) => getLinkColor(d))
 		.attr('stroke-width', (d) => getLinkWidth(d))
-		.attr('stroke-dasharray', (d) => getLinkDash(d))
-		.attr('marker-end', (d) => getLinkMarker(d));
+		.attr('stroke-dasharray', (d) => getLinkDash(d));
 	if (enterDuration > 0) entered.transition().duration(enterDuration).attr('stroke-opacity', defaultLinkOpacity);
 	else entered.attr('stroke-opacity', defaultLinkOpacity);
 	merged.attr('stroke-opacity', defaultLinkOpacity);
@@ -7339,8 +7338,9 @@ function renderGraph(_data) {
 	const isHuge = nodeCount > 1000;
 	setGraphLabelRenderMode(nodeCount);
 
-	// Use the WebGL/Pixi path for large graphs only; do not fall back to the lightweight canvas renderer.
-	canvasModeActive = nodeCount > 800;
+	// Prefer the lightweight canvas/WebGL path for medium and large graphs to keep
+	// the render surface cheap and avoid expensive SVG node/label churn.
+	canvasModeActive = nodeCount > 300;
 	let pixiModeActive = false;
 	let pixiApi: any = null;
 	if (canvasModeActive) {
@@ -7386,6 +7386,7 @@ function renderGraph(_data) {
 							logLabelNodeIds: opts.logLabelNodeIds,
 							maxVisibleNodes: getLargeGraphRenderBudget(nodesArr.length, transform.k),
 						});
+						const useSimplifiedLargeGraphShapes = nodesArr.length > 1500;
 						const visibleNodes = renderPlan.visibleNodes;
 						const visibleLinks = renderPlan.visibleLinks;
 						const visibleNodeIds = renderPlan.visibleNodeIds;
@@ -7400,7 +7401,7 @@ function renderGraph(_data) {
 						}
 
 						linkLayerPixi.clear();
-						linkLayerPixi.lineStyle(1, 0x708090, 0.18);
+						linkLayerPixi.lineStyle(useSimplifiedLargeGraphShapes ? 0.8 : 1, 0x708090, useSimplifiedLargeGraphShapes ? 0.12 : 0.18);
 						for (const l of visibleLinks) {
 							const a = l.source;
 							const b = l.target;
@@ -7417,8 +7418,15 @@ function renderGraph(_data) {
 							}
 							g.clear();
 							const color = 0x4a90e2;
+							const radius =
+								useSimplifiedLargeGraphShapes ?
+									n.group === 'firm' ?
+										4.5
+									:	3.2
+								: n.group === 'firm' ? 6
+								: 4;
 							g.beginFill(color);
-							g.drawCircle(0, 0, n.group === 'firm' ? 6 : 4);
+							g.drawCircle(0, 0, radius);
 							g.endFill();
 							g.position.set(n.x, n.y);
 							// ensure interactive handlers for selection and drag

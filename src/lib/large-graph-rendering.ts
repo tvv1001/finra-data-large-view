@@ -21,13 +21,13 @@ function isWithinViewport(node: GraphNode, transform: Transform, width: number, 
 
 export function getLargeGraphRenderBudget(nodeCount: number, zoom = 1) {
 	const normalizedZoom = Number.isFinite(zoom) ? zoom : 1;
-	if (nodeCount <= 1200) return Math.min(nodeCount, 700);
-	if (nodeCount <= 3000) return Math.min(nodeCount, 800);
-	if (nodeCount <= 5000) return Math.min(nodeCount, 900);
-	if (nodeCount <= 10000) return Math.min(nodeCount, 1100);
-	if (nodeCount <= 20000) return Math.min(nodeCount, 1200);
-	const budget = Math.max(1100, Math.floor(1300 / Math.max(0.35, normalizedZoom)));
-	return Math.min(nodeCount, Math.min(1300, budget));
+	if (nodeCount <= 1200) return Math.min(nodeCount, 420);
+	if (nodeCount <= 3000) return Math.min(nodeCount, 560);
+	if (nodeCount <= 5000) return Math.min(nodeCount, 650);
+	if (nodeCount <= 10000) return Math.min(nodeCount, 780);
+	if (nodeCount <= 20000) return Math.min(nodeCount, 900);
+	const budget = Math.max(780, Math.floor(980 / Math.max(0.45, normalizedZoom)));
+	return Math.min(nodeCount, Math.min(980, budget));
 }
 
 export function buildLargeGraphRenderPlan(
