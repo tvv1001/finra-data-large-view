@@ -7339,7 +7339,7 @@ function renderGraph(_data) {
 	const isHuge = nodeCount > 1000;
 	setGraphLabelRenderMode(nodeCount);
 
-	// Enable hardware-accelerated WebGL mode for very large graphs; fall back to Canvas
+	// Use the WebGL/Pixi path for large graphs only; do not fall back to the lightweight canvas renderer.
 	canvasModeActive = nodeCount > 800;
 	let pixiModeActive = false;
 	let pixiApi: any = null;
@@ -7534,28 +7534,16 @@ function renderGraph(_data) {
 					}
 				})
 				.catch((err) => {
-					_logOnce(_loggedBadTransforms, 'pixi-init-failed', 'warn', 'Pixi init failed, falling back to canvas', err);
+					_logOnce(_loggedBadTransforms, 'pixi-init-failed', 'warn', 'Pixi init failed; falling back to SVG rendering for this graph', err);
+					canvasModeActive = false;
+					pixiModeActive = false;
 					try {
-						canvasApi = canvasRenderer.createCanvasOverlay(mainEl);
-						try {
-							overlayApi = overlayRenderer.createOverlay(mainEl, {
-								onClick: (node) => {
-									try {
-										selectNode(node);
-									} catch (e) {}
-								},
-								onHover: (node) => {
-									try {
-										document.dispatchEvent(new CustomEvent('finra:overlay-hover', { detail: { id: String(node.id) } }));
-									} catch (e) {}
-								},
-							});
-						} catch (e) {
-							/* ignore */
-						}
-					} catch (e) {
-						_logOnce(_loggedBadTransforms, 'canvas-init-failed', 'warn', 'Failed to initialize canvas renderer', e);
-					}
+						if (pixiApi && pixiApi.destroy) pixiApi.destroy();
+						pixiApi = null;
+					} catch (e) {}
+					try {
+						canvasRenderer.stopForceWorker();
+					} catch (e) {}
 				});
 		} // mainEl
 	} else {

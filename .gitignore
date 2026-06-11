@@ -58,4 +58,4 @@ generated/
 *.generated.md
 public/search-indexes/
 
-finra-data-chart-next-02.code-workspace
+finra-data-large-view.code-workspace
