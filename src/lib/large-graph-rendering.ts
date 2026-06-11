@@ -30,6 +30,16 @@ export function getLargeGraphRenderBudget(nodeCount: number, zoom = 1) {
 	return Math.min(nodeCount, Math.min(980, budget));
 }
 
+export function getProgressiveLoadBudget(nodeCount: number, zoom = 1, revealPhase = 0) {
+	const baseBudget = getLargeGraphRenderBudget(nodeCount, zoom);
+	if (nodeCount <= 1200) return baseBudget;
+
+	const phaseSteps = [0.18, 0.35, 0.55, 0.78, 1];
+	const phaseIndex = Math.max(0, Math.min(phaseSteps.length - 1, Math.floor(revealPhase)));
+	const targetBudget = Math.max(120, Math.floor(baseBudget * phaseSteps[phaseIndex]));
+	return Math.min(baseBudget, targetBudget);
+}
+
 export function buildLargeGraphRenderPlan(
 	nodes: GraphNode[],
 	links: GraphLink[],

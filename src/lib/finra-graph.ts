@@ -40,7 +40,7 @@ import {
 } from './finra-graph-defaults';
 import * as canvasRenderer from './finra-graph-canvas';
 import * as overlayRenderer from './finra-graph-overlay';
-import { buildLargeGraphRenderPlan, getLargeGraphRenderBudget } from './large-graph-rendering';
+import { buildLargeGraphRenderPlan, getLargeGraphRenderBudget, getProgressiveLoadBudget } from './large-graph-rendering';
 import { isValidLocationStateFilter, isZipLikeLocationQuery, normalizeLocationStateFilter } from './locationSearch';
 
 // API base. When VITE_API_URL is not set, use relative paths so the dev
@@ -349,6 +349,8 @@ let canvasApi: any = null;
 let pixiModeActive = false;
 let pixiApi: any = null;
 let overlayApi: any = null;
+let progressiveRevealPhase = 0;
+let progressiveRevealTimer: ReturnType<typeof setTimeout> | null = null;
 let sessionPersistenceMode: 'full' | 'compact' | 'reduced' | 'minimal' = 'full';
 
 function isAnyTraceModeActive() {
@@ -447,6 +449,41 @@ function updateGraphTickPositions(linkSelection, nodeSelection, arrowSelection) 
 	nodeSelection.attr('transform', (d) => `translate(${Number.isFinite(d.x) ? d.x : 0},${Number.isFinite(d.y) ? d.y : 0})`);
 }
 
+function shouldRefreshOverlayLabels(nodeCount = layoutNodes?.length || 0) {
+	if (nodeCount <= 1200) return true;
+	const interval = 2;
+	const shouldUpdate = overlayRefreshFrameCounter % interval === 0;
+	overlayRefreshFrameCounter += 1;
+	return shouldUpdate;
+}
+
+function resetProgressiveRevealState() {
+	progressiveRevealPhase = 0;
+	if (progressiveRevealTimer) {
+		clearTimeout(progressiveRevealTimer);
+		progressiveRevealTimer = null;
+	}
+}
+
+function startProgressiveRevealForGraph(nodeCount = layoutNodes?.length || 0) {
+	if (!Number.isFinite(nodeCount) || nodeCount <= 1200) return;
+	resetProgressiveRevealState();
+
+	const scheduleNextPhase = () => {
+		progressiveRevealTimer = setTimeout(() => {
+			progressiveRevealPhase = Math.min(progressiveRevealPhase + 1, 4);
+			scheduleGraphTickPositions(linkSel, nodeSel, arrowSel);
+			if (progressiveRevealPhase < 4) {
+				scheduleNextPhase();
+			} else {
+				progressiveRevealTimer = null;
+			}
+		}, 120);
+	};
+
+	scheduleNextPhase();
+}
+
 function scheduleGraphTickPositions(linkSelection, nodeSelection, arrowSelection) {
 	if (graphTickFrameId != null) return;
 	graphTickFrameId = requestAnimationFrame(() => {
@@ -456,7 +493,7 @@ function scheduleGraphTickPositions(linkSelection, nodeSelection, arrowSelection
 				const transform = getCurrentZoomTransform();
 				const labelScale = isSelectionLogBold ? getFocusedLabelScale(transform.k) : 1;
 				pixiApi.drawFrame(layoutNodes || [], layoutLinks || [], transform, { selectedId, labelScale });
-				if (overlayApi && typeof overlayApi.update === 'function') {
+				if (shouldRefreshOverlayLabels(layoutNodes?.length) && overlayApi && typeof overlayApi.update === 'function') {
 					try {
 						overlayApi.update(layoutNodes || [], transform, { selectedId, labelScale });
 					} catch (e) {}
@@ -471,7 +508,7 @@ function scheduleGraphTickPositions(linkSelection, nodeSelection, arrowSelection
 				const transform = getCurrentZoomTransform();
 				const labelScale = isSelectionLogBold ? getFocusedLabelScale(transform.k) : 1;
 				canvasApi.drawFrame(layoutNodes || [], layoutLinks || [], transform, { selectedId, labelScale });
-				if (overlayApi && typeof overlayApi.update === 'function') {
+				if (shouldRefreshOverlayLabels(layoutNodes?.length) && overlayApi && typeof overlayApi.update === 'function') {
 					try {
 						overlayApi.update(layoutNodes || [], transform, { selectedId, labelScale });
 					} catch (e) {}
@@ -1938,7 +1975,7 @@ function syncSelectionLogAuxiliaryRenderers() {
 	const transform = getCurrentZoomTransform();
 	const labelScale = isSelectionLogBold ? getFocusedLabelScale(transform.k) : 1;
 	const logLabelNodeIds = getSelectionLogLabelNodeIds();
-	if (overlayApi && typeof overlayApi.update === 'function') {
+	if (shouldRefreshOverlayLabels(layoutNodes?.length) && overlayApi && typeof overlayApi.update === 'function') {
 		try {
 			overlayApi.update(layoutNodes || [], transform, { selectedId, labelScale, logLabelNodeIds });
 		} catch {}
@@ -7384,7 +7421,7 @@ function renderGraph(_data) {
 							height,
 							selectedId,
 							logLabelNodeIds: opts.logLabelNodeIds,
-							maxVisibleNodes: getLargeGraphRenderBudget(nodesArr.length, transform.k),
+							maxVisibleNodes: getProgressiveLoadBudget(nodesArr.length, transform.k, progressiveRevealPhase),
 						});
 						const useSimplifiedLargeGraphShapes = nodesArr.length > 1500;
 						const visibleNodes = renderPlan.visibleNodes;
@@ -7502,6 +7539,7 @@ function renderGraph(_data) {
 					} catch (e) {
 						_logOnce(_loggedBadTransforms, 'overlay-init-failed', 'warn', 'Failed to create HTML overlay', e);
 					}
+					startProgressiveRevealForGraph(layoutNodes?.length || 0);
 					// Start a layout worker to compute positions off the main thread
 					try {
 						canvasRenderer.startForceWorker(layoutNodes || nodes, layoutLinks || resolvedLinks, W, H, (tickNodes) => {
@@ -7518,7 +7556,7 @@ function renderGraph(_data) {
 									const labelScale = isSelectionLogBold ? getFocusedLabelScale(transform.k) : 1;
 									const logLabelNodeIds = getSelectionLogLabelNodeIds();
 									pixiApi.drawFrame(layoutNodes || [], layoutLinks || [], transform, { selectedId, labelScale, logLabelNodeIds });
-									if (overlayApi && typeof overlayApi.update === 'function') {
+									if (shouldRefreshOverlayLabels(layoutNodes?.length) && overlayApi && typeof overlayApi.update === 'function') {
 										try {
 											overlayApi.update(layoutNodes || [], transform, { selectedId, labelScale, logLabelNodeIds });
 										} catch (e) {}
@@ -7529,7 +7567,7 @@ function renderGraph(_data) {
 									const labelScale = isSelectionLogBold ? getFocusedLabelScale(transform.k) : 1;
 									const logLabelNodeIds = getSelectionLogLabelNodeIds();
 									canvasApi.drawFrame(layoutNodes || [], layoutLinks || [], transform, { selectedId, labelScale, logLabelNodeIds });
-									if (overlayApi && typeof overlayApi.update === 'function') {
+									if (shouldRefreshOverlayLabels(layoutNodes?.length) && overlayApi && typeof overlayApi.update === 'function') {
 										try {
 											overlayApi.update(layoutNodes || [], transform, { selectedId, labelScale, logLabelNodeIds });
 										} catch (e) {}

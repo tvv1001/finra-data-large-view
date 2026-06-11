@@ -27,7 +27,7 @@ import {
 	shouldRenderNodeSelected,
 	upsertSelectionLogEntry,
 } from '../../src/lib/finra-graph';
-import { buildLargeGraphRenderPlan, getLargeGraphRenderBudget } from '../../src/lib/large-graph-rendering';
+import { buildLargeGraphRenderPlan, getLargeGraphRenderBudget, getProgressiveLoadBudget } from '../../src/lib/large-graph-rendering';
 
 describe('FinraGraph DOM helpers (unit)', () => {
 	beforeEach(() => {
@@ -326,6 +326,12 @@ describe('FinraGraph DOM helpers (unit)', () => {
 		expect(getLargeGraphRenderBudget(20_000, 1)).toBeLessThanOrEqual(980);
 		expect(getLargeGraphRenderBudget(5_000, 1)).toBeLessThanOrEqual(650);
 		expect(getLargeGraphRenderBudget(4_000, 1)).toBeLessThanOrEqual(650);
+	});
+
+	it('getProgressiveLoadBudget reveals larger slices over time for huge graphs', () => {
+		expect(getProgressiveLoadBudget(5_000, 1, 0)).toBeLessThan(getProgressiveLoadBudget(5_000, 1, 4));
+		expect(getProgressiveLoadBudget(5_000, 1, 4)).toBe(getLargeGraphRenderBudget(5_000, 1));
+		expect(getProgressiveLoadBudget(1_000, 1, 0)).toBe(getLargeGraphRenderBudget(1_000, 1));
 	});
 
 	it('buildLargeGraphRenderPlan preserves the selected node and trims off-screen work', () => {
